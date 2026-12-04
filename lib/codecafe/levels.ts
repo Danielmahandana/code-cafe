@@ -40,7 +40,9 @@ function hasError(steps: CafeStep[]): boolean {
 }
 
 export const CAFE_LEVELS: CafeLevel[] = [
-  // CHAPTER 1: STICKY NOTES
+  // =========================================================================
+  // CHAPTER 1: STICKY NOTES (Watch → Type One Word → Write Yourself)
+  // =========================================================================
   {
     id: "c1-l1",
     chapterId: "sticky-notes",
@@ -71,24 +73,20 @@ serve(drink)`,
     id: "c1-l2",
     chapterId: "sticky-notes",
     order: 2,
-    title: "Swap the Drink",
-    mode: "tweak",
+    title: "Type Your First Value",
+    mode: "type-blank",
     customerOrder: "Actually, make that a matcha!",
-    instruction: 'Tap the peach pill to change "tea" to "matcha", then step through the order.',
+    instruction: "Type matcha inside the quotes on line 2, then step through the order.",
     codeTemplate: `drink = "tea"
-drink = __DRINK__
+drink = __TYPE_1__
 serve(drink)`,
-    tweakSlot: {
-      id: "drink",
-      placeholder: "__DRINK__",
-      defaultValue: '"tea"',
-      options: [
-        { label: '"tea"', codeValue: '"tea"' },
-        { label: '"matcha"', codeValue: '"matcha"' },
-        { label: '"espresso"', codeValue: '"espresso"' },
-      ],
+    typeBlankSlot: {
+      id: "drink-word",
+      placeholder: "__TYPE_1__",
+      inputPlaceholder: "matcha",
+      wrapInQuotes: true,
     },
-    hint: 'Click the peach pill on line 2 and pick "matcha" so Python crosses out "tea" and writes "matcha".',
+    hint: "Click the dashed box on line 2, type matcha, and press Step Next!",
     validate: (steps) => {
       const end = lastStep(steps);
       const ok = !hasError(steps) && Boolean(end?.cups.includes("matcha"));
@@ -101,16 +99,48 @@ serve(drink)`,
         ],
         feedback: ok
           ? "Served!"
-          : 'The customer asked for "matcha" — tap the peach pill on line 2 to swap it!',
+          : 'The customer asked for "matcha" — type matcha in the box on line 2!',
+      };
+    },
+  },
+  {
+    id: "c1-l3",
+    chapterId: "sticky-notes",
+    order: 3,
+    title: "Write Your First Order",
+    mode: "write",
+    customerOrder: "One chai, please!",
+    instruction: 'Type 2 lines of Python yourself: save "chai" on a `drink` sticky note, then call `serve(drink)`.',
+    codeTemplate: `# 1. Save "chai" to a variable called drink
+# 2. Call serve(drink)
+`,
+    commandChips: ['drink = "chai"', "serve(drink)"],
+    hint: 'Type `drink = "chai"` on line 1, and `serve(drink)` on line 2 (or tap the chips below the editor!).',
+    validate: (steps, code) => {
+      const end = lastStep(steps);
+      const usedVar = /\bdrink\s*=/.test(code);
+      const ok = !hasError(steps) && usedVar && Boolean(end?.cups.includes("chai"));
+      return {
+        passed: ok,
+        receiptSummary: [
+          "You typed real Python from scratch!",
+          'drink = "chai" pinned your sticky note',
+          "serve(drink) served a fresh chai",
+        ],
+        feedback: ok
+          ? "Served!"
+          : 'Make sure you set `drink = "chai"` and call `serve(drink)`.',
       };
     },
   },
 
-  // CHAPTER 2: CALLING ORDERS
+  // =========================================================================
+  // CHAPTER 2: CALLING ORDERS (Fill-Blank → Write Yourself)
+  // =========================================================================
   {
     id: "c2-l1",
     chapterId: "calling-orders",
-    order: 3,
+    order: 4,
     title: "Print the Receipt",
     mode: "fill-blank",
     customerOrder: "Two cappuccinos — what's my total?",
@@ -145,16 +175,16 @@ serve("cappuccino")`,
   {
     id: "c2-l2",
     chapterId: "calling-orders",
-    order: 4,
+    order: 5,
     title: "Ring It Up Yourself",
     mode: "write",
     customerOrder: "3 espressos at $4 each, please!",
-    instruction: 'Type your own lines: set `cups = 3`, calculate `total = cups * 4`, `print(total)`, and `serve("espresso")`.',
+    instruction: 'Type your own lines: set `cups = 3`, `total = cups * 4`, `print(total)`, and `serve("espresso")`.',
     codeTemplate: `cups = 3
-total = cups * 4
-print(total)
-serve("espresso")`,
-    hint: 'Make sure you have `total = cups * 4`, `print(total)`, and `serve("espresso")`.',
+# Calculate total = cups * 4, print(total), and serve("espresso")
+`,
+    commandChips: ["total = cups * 4", "print(total)", 'serve("espresso")'],
+    hint: 'Add `total = cups * 4`, then `print(total)`, then `serve("espresso")`.',
     validate: (steps) => {
       const end = lastStep(steps);
       const printed = (end?.receipt ?? []).some((r) => r.includes("12"));
@@ -163,7 +193,7 @@ serve("espresso")`,
       return {
         passed: ok,
         receiptSummary: [
-          "You wrote real Python from scratch!",
+          "You wrote math + print from scratch!",
           "total = cups * 4 computed 12",
           "Receipt printed 12 and espresso was served",
         ],
@@ -174,11 +204,13 @@ serve("espresso")`,
     },
   },
 
-  // CHAPTER 3: RUSH HOUR
+  // =========================================================================
+  // CHAPTER 3: RUSH HOUR (Watch → Type Number → Write Loop Yourself)
+  // =========================================================================
   {
     id: "c3-l1",
     chapterId: "rush-hour",
-    order: 5,
+    order: 6,
     title: "Morning Line",
     mode: "watch",
     customerOrder: "3 black coffees for our table!",
@@ -203,44 +235,71 @@ serve("espresso")`,
   {
     id: "c3-l2",
     chapterId: "rush-hour",
-    order: 6,
+    order: 7,
     title: "Table for Four",
-    mode: "tweak",
+    mode: "type-blank",
     customerOrder: "Make that 4 lattes, please!",
-    instruction: "Tap the peach number pill to change `range(2)` to `range(4)`, then step through the rush.",
+    instruction: "Type the number 4 inside `range(...)` so the loop serves 4 lattes.",
     codeTemplate: `for cup in range(__COUNT__):
     serve("latte")`,
-    tweakSlot: {
-      id: "count",
+    typeBlankSlot: {
+      id: "loop-count",
       placeholder: "__COUNT__",
-      defaultValue: "2",
-      options: [
-        { label: "2", codeValue: "2" },
-        { label: "3", codeValue: "3" },
-        { label: "4", codeValue: "4" },
-      ],
+      inputPlaceholder: "4",
+      wrapInQuotes: false,
     },
-    hint: "Tap the peach pill inside `range(...)` and pick `4`.",
+    hint: "Click the dashed box inside `range(...)` and type `4`.",
     validate: (steps) => {
       const end = lastStep(steps);
       const ok = !hasError(steps) && (end?.cups.length ?? 0) === 4;
       return {
         passed: ok,
         receiptSummary: [
-          "Changed range(2) to range(4)",
+          "Typed 4 inside range(4)",
           "Counter Badge ticked 1 → 2 → 3 → 4",
           "4 lattes slid onto the tray",
         ],
-        feedback: ok ? "Served!" : "The table ordered 4 lattes — pick `4` in `range(...)`!",
+        feedback: ok ? "Served!" : "The table ordered 4 lattes — type `4` inside `range(...)`!",
+      };
+    },
+  },
+  {
+    id: "c3-l3",
+    chapterId: "rush-hour",
+    order: 8,
+    title: "Write Your Own Loop",
+    mode: "write",
+    customerOrder: "5 teas for the book club!",
+    instruction: 'Write a `for` loop with `range(5)` that calls `serve("tea")` (remember the colon `:` and 4 spaces!).',
+    codeTemplate: `# Write a for loop that serves "tea" 5 times
+`,
+    commandChips: ["for cup in range(5):", '    serve("tea")'],
+    hint: 'Line 1: `for cup in range(5):` and Line 2 (indented 4 spaces): `    serve("tea")`.',
+    validate: (steps, code) => {
+      const end = lastStep(steps);
+      const usedFor = /\bfor\b/.test(code);
+      const ok = !hasError(steps) && usedFor && (end?.cups.length ?? 0) === 5;
+      return {
+        passed: ok,
+        receiptSummary: [
+          "You wrote a Python for-loop from scratch!",
+          "range(5) repeated the indented line 5 times",
+          "5 fresh teas served to the book club",
+        ],
+        feedback: ok
+          ? "Served!"
+          : 'Use a `for` loop with `range(5)` to serve 5 `"tea"` cups.',
       };
     },
   },
 
-  // CHAPTER 4: RECIPE CARDS
+  // =========================================================================
+  // CHAPTER 4: RECIPE CARDS (Fill-Blank → Write Function Yourself)
+  // =========================================================================
   {
     id: "c4-l1",
     chapterId: "recipe-cards",
-    order: 7,
+    order: 9,
     title: "Open a Recipe Card",
     mode: "fill-blank",
     customerOrder: "Two house lattes, please!",
@@ -275,16 +334,19 @@ __BLANK_1__`,
   {
     id: "c4-l2",
     chapterId: "recipe-cards",
-    order: 8,
+    order: 10,
     title: "Your Signature Drink",
     mode: "write",
     customerOrder: "Surprise me with your house mocha!",
-    instruction: 'Write a recipe card `def make_mocha():` that calls `brew_espresso()` and `serve("mocha")`, then call `make_mocha()`.',
-    codeTemplate: `def make_mocha():
-    brew_espresso()
-    serve("mocha")
-
-make_mocha()`,
+    instruction: 'Define `def make_mocha():` with `brew_espresso()` and `serve("mocha")`, then call `make_mocha()`.',
+    codeTemplate: `# Define your make_mocha() recipe card, then call it below:
+`,
+    commandChips: [
+      "def make_mocha():",
+      "    brew_espresso()",
+      '    serve("mocha")',
+      "make_mocha()",
+    ],
     hint: 'Define `def make_mocha():` with indented steps, then call `make_mocha()` at the bottom.',
     validate: (steps, code) => {
       const end = lastStep(steps);
@@ -306,7 +368,41 @@ make_mocha()`,
   },
 ];
 
+export const SANDBOX_LEVEL: CafeLevel = {
+  id: "free-brew",
+  chapterId: "recipe-cards",
+  order: 0,
+  title: "Free Brew Sandbox",
+  mode: "sandbox",
+  customerOrder: "Barista's choice — invent anything!",
+  instruction: "Experiment freely with variables, print(), for loops, and your own recipe cards.",
+  codeTemplate: `# Free Brew! Try inventing your own drink menu:
+def make_special():
+    brew_espresso()
+    add_milk()
+    serve("caramel latte")
+
+print("Welcome to CodeCafe!")
+for i in range(2):
+    make_special()
+`,
+  commandChips: [
+    'drink = "matcha"',
+    'serve("latte")',
+    'print("Order up!")',
+    "for cup in range(3):",
+    "def make_drink():",
+  ],
+  hint: "Try changing the drink name, adding a loop, or writing a new recipe card!",
+  validate: () => ({
+    passed: false,
+    receiptSummary: [],
+    feedback: "",
+  }),
+};
+
 export function getCafeLevel(id: string): CafeLevel {
+  if (id === "free-brew") return SANDBOX_LEVEL;
   return CAFE_LEVELS.find((l) => l.id === id) ?? CAFE_LEVELS[0];
 }
 

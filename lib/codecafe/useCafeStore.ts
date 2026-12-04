@@ -14,9 +14,11 @@ interface CafeStore {
   completedIds: string[];
   completedLessons: ChapterId[];
   passedQuizzes: ChapterId[];
+  soundEnabled: boolean;
 
   // Per-level interactive code state
   tweakValue: string;
+  typeBlankValue: string;
   blankValue: string;
   writeCode: string;
 
@@ -30,12 +32,14 @@ interface CafeStore {
   showHint: boolean;
 
   setView: (view: CafeView) => void;
+  toggleSound: () => void;
   openLesson: (chapterId: ChapterId) => void;
   completeLessonAndStart: (chapterId: ChapterId) => void;
   openQuiz: (chapterId: ChapterId) => void;
   markQuizPassed: (chapterId: ChapterId) => void;
   openLevel: (levelId: string) => void;
   setTweakValue: (val: string) => void;
+  setTypeBlankValue: (val: string) => void;
   setBlankValue: (val: string) => void;
   setWriteCode: (code: string) => void;
 
@@ -61,8 +65,10 @@ export const useCafeStore = create<CafeStore>()(
       completedIds: [],
       completedLessons: [],
       passedQuizzes: [],
+      soundEnabled: false,
 
       tweakValue: firstLevel.tweakSlot?.defaultValue ?? "",
+      typeBlankValue: "",
       blankValue: "",
       writeCode: firstLevel.codeTemplate,
 
@@ -75,6 +81,7 @@ export const useCafeStore = create<CafeStore>()(
       showHint: false,
 
       setView: (view) => set({ view }),
+      toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
 
       openLesson: (chapterId) =>
         set({
@@ -114,6 +121,7 @@ export const useCafeStore = create<CafeStore>()(
           activeChapterId: lvl.chapterId,
           levelId: lvl.id,
           tweakValue: lvl.tweakSlot?.defaultValue ?? "",
+          typeBlankValue: "",
           blankValue: "",
           writeCode: lvl.codeTemplate,
           steps: [],
@@ -126,6 +134,8 @@ export const useCafeStore = create<CafeStore>()(
 
       setTweakValue: (tweakValue) =>
         set({ tweakValue, steps: [], currentStep: 0, validation: null }),
+      setTypeBlankValue: (typeBlankValue) =>
+        set({ typeBlankValue, steps: [], currentStep: 0, validation: null }),
       setBlankValue: (blankValue) =>
         set({ blankValue, steps: [], currentStep: 0, validation: null }),
       setWriteCode: (writeCode) =>
@@ -137,7 +147,7 @@ export const useCafeStore = create<CafeStore>()(
       setTraceResult: (steps, validation) => {
         const { levelId, completedIds } = get();
         const nextCompleted =
-          validation.passed && !completedIds.includes(levelId)
+          validation.passed && levelId !== "free-brew" && !completedIds.includes(levelId)
             ? [...completedIds, levelId]
             : completedIds;
         set({
@@ -195,11 +205,12 @@ export const useCafeStore = create<CafeStore>()(
       toggleHint: () => set((s) => ({ showHint: !s.showHint })),
     }),
     {
-      name: "codecafe-progress-v2",
+      name: "codecafe-progress-v3",
       partialize: (s) => ({
         completedIds: s.completedIds,
         completedLessons: s.completedLessons,
         passedQuizzes: s.passedQuizzes,
+        soundEnabled: s.soundEnabled,
       }),
     }
   )

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { python } from "@codemirror/lang-python";
 import { Decoration, DecorationSet, EditorView } from "@codemirror/view";
@@ -8,16 +8,26 @@ import { StateEffect, StateField } from "@codemirror/state";
 import {
   ArrowRight,
   BookOpen,
+  Check,
   ChevronLeft,
   FastForward,
   HelpCircle,
   Loader2,
   Play,
+  Plus,
   RotateCcw,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { CAFE_LEVELS, getCafeLevel, getChapter } from "@/lib/codecafe/levels";
 import { mapCafeError } from "@/lib/codecafe/errors";
 import { cafeWorker } from "@/lib/codecafe/workerClient";
+import {
+  playCupClink,
+  playNotePop,
+  playReceiptZip,
+  playServedChime,
+} from "@/lib/codecafe/sound";
 import { useCafeStore } from "@/lib/codecafe/useCafeStore";
 import { CoffeeCup, CustomerBlob, SparkAsterisk } from "./CafeArtwork";
 
@@ -46,13 +56,32 @@ const activeLineField = StateField.define<DecorationSet>({
 const STAGE_BADGES: Record<string, string> = {
   watch: "Stage 1 · Watch & Step",
   tweak: "Stage 2 · Tweak One Value",
+  "type-blank": "Stage 2 · Type One Value",
   "fill-blank": "Stage 3 · Fill the Blank",
   write: "Stage 4 · Write It Yourself",
+  sandbox: "Open Shift · Free Brew",
 };
+
+function getWarmCheckTip(code: string): string | null {
+  const lines = code.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    if (/^(for|def|if|elif|else)\b/.test(trimmed) && !trimmed.endsWith(":")) {
+      return `Line ${i + 1}: Don't forget a colon \`:\` at the end of \`${trimmed.split(" ")[0]}\` lines!`;
+    }
+    const doubleQuotes = (trimmed.match(/"/g) || []).length;
+    if (doubleQuotes % 2 !== 0) {
+      return `Line ${i + 1}: Looks like an unclosed quote \`"\` — every opening quote needs a closing one.`;
+    }
+  }
+  return null;
+}
 
 export function CafeWorkspaceView() {
   const levelId = useCafeStore((s) => s.levelId);
   const tweakValue = useCafeStore((s) => s.tweakValue);
+  const typeBlankValue = useCafeStore((s) => s.typeBlankValue);
   const blankValue = useCafeStore((s) => s.blankValue);
   const writeCode = useCafeStore((s) => s.writeCode);
   const steps = useCafeStore((s) => s.steps);
@@ -62,12 +91,15 @@ export function CafeWorkspaceView() {
   const validation = useCafeStore((s) => s.validation);
   const showServedModal = useCafeStore((s) => s.showServedModal);
   const showHint = useCafeStore((s) => s.showHint);
+  const soundEnabled = useCafeStore((s) => s.soundEnabled);
 
   const setView = useCafeStore((s) => s.setView);
+  const toggleSound = useCafeStore((s) => s.toggleSound);
   const openLevel = useCafeStore((s) => s.openLevel);
   const openLesson = useCafeStore((s) => s.openLesson);
   const openQuiz = useCafeStore((s) => s.openQuiz);
   const setTweakValue = useCafeStore((s) => s.setTweakValue);
+  const setTypeBlankValue = useCafeStore((s) => s.setTypeBlankValue);
   const setBlankValue = useCafeStore((s) => s.setBlankValue);
   const setWriteCode = useCafeStore((s) => s.setWriteCode);
   const setRuntimeReady = useCafeStore((s) => s.setRuntimeReady);
@@ -80,15 +112,17 @@ export function CafeWorkspaceView() {
   const toggleHint = useCafeStore((s) => s.toggleHint);
 
   const [cmView, setCmView] = useState<EditorView | null>(null);
+  const prevStepRef = useRef<number>(-1);
 
   const level = getCafeLevel(levelId);
   const chapter = getChapter(level.chapterId);
+  const isSandbox = level.mode === "sandbox";
   const levelIdx = CAFE_LEVELS.findIndex((l) => l.id === level.id);
   const nextLevel =
     levelIdx >= 0 && levelIdx < CAFE_LEVELS.length - 1
       ? CAFE_LEVELS[levelIdx + 1]
       : null;
-  const isLastInChapter = !nextLevel || nextLevel.chapterId !== level.chapterId;
+  const isLastInChapter = !isSandbox && (!nextLevel || nextLevel.chapterId !== level.chapterId);
 
   // Assemble the runnable Python code for the current stage
   const effectiveCode = useMemo(() => {
@@ -98,19 +132,27 @@ export function CafeWorkspaceView() {
         tweakValue || level.tweakSlot.defaultValue
       );
     }
+    if (level.mode === "type-blank" && level.typeBlankSlot) {
+      const cleaned = typeBlankValue.trim();
+      const val = level.typeBlankSlot.wrapInQuotes
+        ? `"${cleaned.replace(/"/g, "")}"`
+        : cleaned || "0";
+      return level.codeTemplate.replace(level.typeBlankSlot.placeholder, val);
+    }
     if (level.mode === "fill-blank" && level.blankSlot) {
       return level.codeTemplate.replace(
         level.blankSlot.placeholder,
         blankValue || "None"
       );
     }
-    if (level.mode === "write") {
+    if (level.mode === "write" || level.mode === "sandbox") {
       return writeCode;
     }
     return level.codeTemplate;
-  }, [level, tweakValue, blankValue, writeCode]);
+  }, [level, tweakValue, typeBlankValue, blankValue, writeCode]);
 
   const activeStep = steps[currentStep];
+  const prevStep = currentStep > 0 ? steps[currentStep - 1] : undefined;
 
   // Warm up Pyodide in background
   useEffect(() => {
@@ -126,9 +168,29 @@ export function CafeWorkspaceView() {
     cmView.dispatch({ effects: setActiveLineEffect.of(activeStep?.line) });
   }, [cmView, activeStep]);
 
+  // Tactile optional sound effects when stepping
+  useEffect(() => {
+    if (!soundEnabled || !activeStep || prevStepRef.current === currentStep) return;
+    prevStepRef.current = currentStep;
+    const prevCups = prevStep?.cups.length ?? 0;
+    const prevReceipt = prevStep?.receipt.length ?? 0;
+    if (activeStep.cups.length > prevCups) {
+      playCupClink();
+    } else if (activeStep.receipt.length > prevReceipt) {
+      playReceiptZip();
+    } else if (Object.values(activeStep.notes).some((n) => n.changed)) {
+      playNotePop();
+    }
+  }, [soundEnabled, activeStep, prevStep, currentStep]);
+
+  useEffect(() => {
+    if (soundEnabled && showServedModal) {
+      playServedChime();
+    }
+  }, [soundEnabled, showServedModal]);
+
   const runAndStep = useCallback(
     async (jumpAll = false) => {
-      // If we already have steps for this code, just advance!
       if (steps.length > 0 && !jumpAll) {
         stepNext();
         return;
@@ -148,23 +210,68 @@ export function CafeWorkspaceView() {
     [steps.length, stepNext, jumpToEnd, setIsRunning, effectiveCode, level, setTraceResult]
   );
 
+  // Keyboard shortcut: Ctrl+Enter / Cmd+Enter to run/step
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        runAndStep(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [runAndStep]);
+
+  function insertChip(snippet: string) {
+    const trimmed = writeCode.trimEnd();
+    const next = trimmed ? `${trimmed}\n${snippet}` : snippet;
+    setWriteCode(next);
+  }
+
   const friendlyErr = useMemo(() => {
     if (!activeStep?.error) return null;
     return mapCafeError(activeStep.error);
   }, [activeStep]);
+
+  const warmCheckTip = useMemo(() => {
+    if (level.mode !== "write" && level.mode !== "sandbox") return null;
+    if (friendlyErr) return null;
+    return getWarmCheckTip(writeCode);
+  }, [level.mode, writeCode, friendlyErr]);
+
+  // Extract lines of active recipe card for live checklist
+  const recipeBodyLines = useMemo(() => {
+    if (!activeStep?.recipeCard) return [];
+    const lines = effectiveCode.split("\n");
+    const defIdx = lines.findIndex((l) =>
+      l.trim().startsWith(`def ${activeStep.recipeCard!.name}(`)
+    );
+    if (defIdx === -1) return [];
+    const body: Array<{ lineNo: number; text: string }> = [];
+    for (let i = defIdx + 1; i < lines.length; i++) {
+      if (lines[i].startsWith("    ") || lines[i].startsWith("\t")) {
+        body.push({ lineNo: i + 1, text: lines[i].trim() });
+      } else if (lines[i].trim() !== "") {
+        break;
+      }
+    }
+    return body;
+  }, [activeStep?.recipeCard, effectiveCode]);
 
   const noteList = Object.values(activeStep?.notes ?? {});
   const cups = activeStep?.cups ?? [];
   const receipt = activeStep?.receipt ?? [];
   const recipeCard = activeStep?.recipeCard ?? null;
 
-  const isBlankMissing = level.mode === "fill-blank" && !blankValue;
+  const isBlankMissing =
+    (level.mode === "fill-blank" && !blankValue) ||
+    (level.mode === "type-blank" && !typeBlankValue.trim());
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)]">
       {/* Top Bar */}
       <header className="px-4 md:px-8 py-3.5 border-b-2 border-[var(--ink)]/10 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={() => setView("landing")}
             className="flex items-center gap-2 hover:opacity-80 cursor-pointer"
@@ -183,45 +290,59 @@ export function CafeWorkspaceView() {
             <span>Menu</span>
           </button>
 
-          <button
-            onClick={() => openLesson(level.chapterId)}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[var(--ink)]/25 bg-[var(--milk)] hover:bg-[var(--peach)] text-xs font-bold cursor-pointer"
-          >
-            <span>Review Lesson</span>
-          </button>
+          {!isSandbox && (
+            <button
+              onClick={() => openLesson(level.chapterId)}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[var(--ink)]/25 bg-[var(--milk)] hover:bg-[var(--peach)] text-xs font-bold cursor-pointer"
+            >
+              <span>Review Lesson</span>
+            </button>
+          )}
         </div>
 
         {/* Chapter headline */}
         <div className="hidden md:flex items-center gap-2">
           <span className="font-display text-xl font-extrabold text-[var(--ink)]">
-            {chapter.title}.
+            {isSandbox ? "Free Brew." : `${chapter.title}.`}
           </span>
           <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[var(--peach)] text-[var(--ink)]">
             {STAGE_BADGES[level.mode]}
           </span>
         </div>
 
-        <select
-          value={level.id}
-          onChange={(e) => openLevel(e.target.value)}
-          aria-label="Choose level"
-          className="text-xs font-bold bg-[var(--panel)] border-2 border-[var(--ink)] rounded-full px-3 py-1.5 cursor-pointer"
-        >
-          {CAFE_LEVELS.map((l) => (
-            <option key={l.id} value={l.id}>
-              #{l.order} · {l.title}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={toggleSound}
+            title={soundEnabled ? "Mute cafe sounds" : "Enable cafe sounds"}
+            className="p-2 rounded-full border border-[var(--ink)]/25 bg-[var(--panel)] hover:bg-[var(--peach)] text-[var(--ink)] cursor-pointer"
+          >
+            {soundEnabled ? (
+              <Volume2 className="w-4 h-4 text-[var(--accent)]" />
+            ) : (
+              <VolumeX className="w-4 h-4 text-[var(--cocoa)]" />
+            )}
+          </button>
+
+          <select
+            value={level.id}
+            onChange={(e) => openLevel(e.target.value)}
+            aria-label="Choose level"
+            className="text-xs font-bold bg-[var(--panel)] border-2 border-[var(--ink)] rounded-full px-3 py-1.5 cursor-pointer"
+          >
+            {CAFE_LEVELS.map((l) => (
+              <option key={l.id} value={l.id}>
+                #{l.order} · {l.title}
+              </option>
+            ))}
+            <option value="free-brew">★ Free Brew Sandbox</option>
+          </select>
+        </div>
       </header>
 
       {/* Main 2-Panel Layout */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* ============================================================ */}
-        {/* LEFT PANEL: ORDER TICKET (CODE + TUTOR)                      */}
-        {/* ============================================================ */}
+        {/* LEFT PANEL: ORDER TICKET (CODE + TUTOR) */}
         <section className="lg:col-span-6 rounded-[24px] border-2 border-[var(--ink)] bg-[var(--panel)] shadow-[6px_6px_0_#2E2118] overflow-hidden flex flex-col">
-          {/* Perforated ticket top edge */}
           <div className="ticket-edge h-3 w-full" />
 
           <div className="p-5 sm:p-6 space-y-5 flex-1 flex flex-col">
@@ -229,7 +350,9 @@ export function CafeWorkspaceView() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-code font-bold uppercase tracking-wider text-[var(--cocoa)]">
-                  Order #{String(level.order).padStart(2, "0")} · {level.title}
+                  {isSandbox
+                    ? "Open Shift · Free Brew"
+                    : `Order #${String(level.order).padStart(2, "0")} · ${level.title}`}
                 </span>
                 <button
                   onClick={toggleHint}
@@ -251,11 +374,11 @@ export function CafeWorkspaceView() {
 
             {/* Stage-Adaptive Code Ticket */}
             <div className="rounded-2xl border-2 border-[var(--ink)] bg-[var(--bg)] overflow-hidden">
-              {level.mode === "write" ? (
-                <div className="min-h-[180px]">
+              {level.mode === "write" || level.mode === "sandbox" ? (
+                <div className="min-h-[190px]">
                   <CodeMirror
                     value={writeCode}
-                    height="190px"
+                    height="200px"
                     extensions={[python(), activeLineField]}
                     onChange={(v) => setWriteCode(v)}
                     onCreateEditor={(view) => setCmView(view)}
@@ -290,13 +413,34 @@ export function CafeWorkspaceView() {
                           )}
                         </span>
 
-                        <div className="flex-1 whitespace-pre overflow-x-auto">
-                          {/* Tweak Mode inline peach pill */}
-                          {level.mode === "tweak" &&
-                          level.tweakSlot &&
-                          rawLine.includes(level.tweakSlot.placeholder) ? (
+                        <div className="flex-1 whitespace-pre overflow-x-auto flex items-center flex-wrap">
+                          {/* Type-Blank inline text input */}
+                          {level.mode === "type-blank" &&
+                          level.typeBlankSlot &&
+                          rawLine.includes(level.typeBlankSlot.placeholder) ? (
                             <>
-                              {rawLine.split(level.tweakSlot.placeholder)[0]}
+                              <span>{rawLine.split(level.typeBlankSlot.placeholder)[0]}</span>
+                              {level.typeBlankSlot.wrapInQuotes && (
+                                <span className="text-[var(--accent)] font-bold">&quot;</span>
+                              )}
+                              <input
+                                type="text"
+                                value={typeBlankValue}
+                                onChange={(e) => setTypeBlankValue(e.target.value)}
+                                placeholder={level.typeBlankSlot.inputPlaceholder}
+                                aria-label="Type your Python value"
+                                className="w-28 mx-0.5 px-2.5 py-0.5 rounded-lg border-2 border-dashed border-[var(--accent)] bg-[var(--milk)] font-code text-sm font-bold text-[var(--ink)] focus:outline-none focus:border-solid focus:bg-white"
+                              />
+                              {level.typeBlankSlot.wrapInQuotes && (
+                                <span className="text-[var(--accent)] font-bold">&quot;</span>
+                              )}
+                              <span>{rawLine.split(level.typeBlankSlot.placeholder)[1]}</span>
+                            </>
+                          ) : level.mode === "tweak" &&
+                            level.tweakSlot &&
+                            rawLine.includes(level.tweakSlot.placeholder) ? (
+                            <>
+                              <span>{rawLine.split(level.tweakSlot.placeholder)[0]}</span>
                               <span className="inline-flex items-center gap-1 mx-1">
                                 {level.tweakSlot.options.map((opt) => {
                                   const selected =
@@ -318,14 +462,13 @@ export function CafeWorkspaceView() {
                                   );
                                 })}
                               </span>
-                              {rawLine.split(level.tweakSlot.placeholder)[1]}
+                              <span>{rawLine.split(level.tweakSlot.placeholder)[1]}</span>
                             </>
                           ) : level.mode === "fill-blank" &&
                             level.blankSlot &&
                             rawLine.includes(level.blankSlot.placeholder) ? (
-                            /* Fill-in-the-blank dashed orange slot */
                             <>
-                              {rawLine.split(level.blankSlot.placeholder)[0]}
+                              <span>{rawLine.split(level.blankSlot.placeholder)[0]}</span>
                               <span
                                 className={`inline-block px-3 py-0.5 mx-1 rounded-lg border-2 border-dashed font-bold ${
                                   blankValue
@@ -335,7 +478,7 @@ export function CafeWorkspaceView() {
                               >
                                 {blankValue || "___"}
                               </span>
-                              {rawLine.split(level.blankSlot.placeholder)[1]}
+                              <span>{rawLine.split(level.blankSlot.placeholder)[1]}</span>
                             </>
                           ) : (
                             <span>{rawLine}</span>
@@ -347,6 +490,30 @@ export function CafeWorkspaceView() {
                 </div>
               )}
             </div>
+
+            {/* Tap-to-Insert Command Chips for Write & Sandbox modes */}
+            {(level.mode === "write" || level.mode === "sandbox") &&
+              level.commandChips &&
+              level.commandChips.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--cocoa)]">
+                    Type above, or tap a chip to insert a line:
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {level.commandChips.map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => insertChip(chip)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--milk)] hover:bg-[var(--peach)] border border-[var(--ink)]/30 font-code text-xs font-bold text-[var(--ink)] cursor-pointer transition-colors"
+                      >
+                        <Plus className="w-3 h-3 text-[var(--accent)]" />
+                        <span>{chip.trim()}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
             {/* Fill-in-the-blank Choice Chips */}
             {level.mode === "fill-blank" && level.blankSlot && (
@@ -370,6 +537,13 @@ export function CafeWorkspaceView() {
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* Live Syntax Warm-Check Tip */}
+            {warmCheckTip && (
+              <div className="rounded-xl bg-[var(--milk)] border border-[var(--accent)]/60 px-3.5 py-2 text-xs font-semibold text-[var(--ink)]">
+                ✨ Quick check: {warmCheckTip}
               </div>
             )}
 
@@ -413,6 +587,8 @@ export function CafeWorkspaceView() {
                           ? "Step Next"
                           : currentStep < steps.length - 1
                           ? "Step Next"
+                          : isSandbox
+                          ? "Run Again"
                           : "Check Order"}
                       </span>
                     </>
@@ -455,8 +631,10 @@ export function CafeWorkspaceView() {
               <p className="text-[16px] font-bold text-[var(--ink)] leading-snug">
                 {activeStep?.narration ??
                   (isBlankMissing
-                    ? "Pick a chip above to fill the blank, then press Step Next!"
-                    : "Press Step Next to run line 1 and watch the cafe counter react.")}
+                    ? level.mode === "type-blank"
+                      ? "Type your answer in the dashed box above, then press Step Next!"
+                      : "Pick a chip above to fill the blank, then press Step Next!"
+                    : "Press Step Next (or Ctrl+Enter) to watch the cafe counter react.")}
               </p>
               {steps.length > 0 && (
                 <span className="text-xs font-code font-bold text-[var(--cocoa)] shrink-0">
@@ -466,7 +644,8 @@ export function CafeWorkspaceView() {
             </div>
 
             {/* Feedback if finished stepping but didn't pass */}
-            {validation &&
+            {!isSandbox &&
+              validation &&
               !validation.passed &&
               steps.length > 0 &&
               currentStep === steps.length - 1 && (
@@ -477,13 +656,10 @@ export function CafeWorkspaceView() {
           </div>
         </section>
 
-        {/* ============================================================ */}
-        {/* RIGHT PANEL: THE CAFE COUNTER                                */}
-        {/* ============================================================ */}
+        {/* RIGHT PANEL: THE CAFE COUNTER */}
         <section className="lg:col-span-6 space-y-5">
           {/* Top: Counter Scene */}
           <div className="rounded-[24px] border-2 border-[var(--ink)] bg-[var(--panel)] p-5 shadow-[6px_6px_0_#2E2118] space-y-4">
-            {/* Customer + Speech Bubble + Loop Counter Badge */}
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <CustomerBlob className="w-16 h-16 shrink-0" />
@@ -512,7 +688,7 @@ export function CafeWorkspaceView() {
               )}
             </div>
 
-            {/* Receipt Printer (Chapter 2+ or whenever print() runs) */}
+            {/* Receipt Printer */}
             {receipt.length > 0 && (
               <div className="rounded-2xl bg-[var(--milk)] border-2 border-dashed border-[var(--ink)]/50 p-4 space-y-1 animate-receipt-slide">
                 <div className="text-[11px] font-code uppercase tracking-widest text-[var(--cocoa)] font-bold pb-1 border-b border-dashed border-[var(--ink)]/25">
@@ -586,9 +762,9 @@ export function CafeWorkspaceView() {
               </div>
             )}
 
-            {/* Open Recipe Card (Chapter 4 Functions) */}
+            {/* Open Recipe Card with live step checklist */}
             {recipeCard && (
-              <div className="mt-3 rounded-2xl border-2 border-[var(--ink)] bg-[var(--bg)] p-4 shadow-[4px_4px_0_#FF7000] animate-note-slap space-y-2">
+              <div className="mt-3 rounded-2xl border-2 border-[var(--ink)] bg-[var(--bg)] p-4 shadow-[4px_4px_0_#FF7000] animate-note-slap space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <SparkAsterisk className="w-4 h-4 text-[var(--accent)]" />
@@ -602,9 +778,36 @@ export function CafeWorkspaceView() {
                     </span>
                   )}
                 </div>
-                <p className="text-xs font-medium text-[var(--cocoa)]">
-                  Running line {recipeCard.currentLine} inside this recipe card...
-                </p>
+
+                {recipeBodyLines.length > 0 && (
+                  <div className="space-y-1 pt-1">
+                    {recipeBodyLines.map((stepLine) => {
+                      const isCurrent = stepLine.lineNo === recipeCard.currentLine;
+                      const isPast = stepLine.lineNo < recipeCard.currentLine;
+                      return (
+                        <div
+                          key={stepLine.lineNo}
+                          className={`flex items-center gap-2 px-2.5 py-1 rounded-lg font-code text-xs font-bold ${
+                            isCurrent
+                              ? "bg-[var(--accent)]/25 text-[var(--ink)]"
+                              : isPast
+                              ? "text-[var(--leaf)]"
+                              : "text-[var(--cocoa)]"
+                          }`}
+                        >
+                          {isPast ? (
+                            <Check className="w-3.5 h-3.5 text-[var(--leaf)] stroke-[3]" />
+                          ) : isCurrent ? (
+                            <span className="text-[var(--accent)]">▶</span>
+                          ) : (
+                            <span className="w-3.5 text-center">·</span>
+                          )}
+                          <span>{stepLine.text}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -612,7 +815,7 @@ export function CafeWorkspaceView() {
       </main>
 
       {/* "Served!" Celebration Modal */}
-      {showServedModal && validation?.passed && (
+      {!isSandbox && showServedModal && validation?.passed && (
         <div className="fixed inset-0 z-50 bg-[var(--ink)]/45 backdrop-blur-[2px] flex items-center justify-center p-4">
           <div className="max-w-md w-full rounded-[28px] border-2 border-[var(--ink)] bg-[var(--bg)] p-7 shadow-[8px_8px_0_#2E2118] space-y-5 text-center animate-note-slap">
             <div className="flex justify-center">
@@ -630,7 +833,6 @@ export function CafeWorkspaceView() {
               </p>
             </div>
 
-            {/* 3 receipt lines of what you learned */}
             <div className="rounded-2xl bg-[var(--panel)] border-2 border-dashed border-[var(--ink)]/40 p-4 text-left space-y-1.5">
               <div className="text-[10px] font-code uppercase tracking-widest text-[var(--cocoa)] font-bold">
                 WHAT YOU LEARNED

@@ -1,6 +1,6 @@
 export type ChapterId = "sticky-notes" | "calling-orders" | "rush-hour" | "recipe-cards";
 
-export type StageMode = "watch" | "tweak" | "fill-blank" | "write";
+export type StageMode = "watch" | "tweak" | "type-blank" | "fill-blank" | "write" | "sandbox";
 
 export interface StickyNote {
   name: string;
@@ -36,14 +36,21 @@ export interface CafeStep {
 
 export interface TweakSlot {
   id: string;
-  placeholder: string; // e.g. "__DRINK__" in template
+  placeholder: string;
   defaultValue: string;
   options: Array<{ label: string; codeValue: string }>;
 }
 
+export interface TypeBlankSlot {
+  id: string;
+  placeholder: string;
+  inputPlaceholder: string; // e.g. "matcha" or "4"
+  wrapInQuotes?: boolean;
+}
+
 export interface BlankSlot {
   id: string;
-  placeholder: string; // e.g. "__BLANK_1__"
+  placeholder: string;
   choices: string[];
 }
 
@@ -59,11 +66,13 @@ export interface CafeLevel {
   order: number;
   title: string;
   mode: StageMode;
-  customerOrder: string; // Handwritten speech bubble
-  instruction: string; // Short 1-line goal
-  codeTemplate: string; // Used for watch/tweak/fill-blank, or starter code for write
+  customerOrder: string;
+  instruction: string;
+  codeTemplate: string;
   tweakSlot?: TweakSlot;
+  typeBlankSlot?: TypeBlankSlot;
   blankSlot?: BlankSlot;
+  commandChips?: string[];
   hint: string;
   validate: (steps: CafeStep[], code: string) => LevelValidation;
 }

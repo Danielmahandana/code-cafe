@@ -9,6 +9,7 @@ import { SparkAsterisk } from "./CafeArtwork";
 const MODE_LABELS: Record<string, string> = {
   watch: "1 · Watch & Step",
   tweak: "2 · Tweak One Value",
+  "type-blank": "2 · Type One Value",
   "fill-blank": "3 · Fill the Blank",
   write: "4 · Write It Yourself",
 };
@@ -162,6 +163,27 @@ export function MenuBoardView() {
             );
           })}
         </div>
+        {/* Free Brew Sandbox Banner */}
+        <section className="rounded-[22px] border-2 border-dashed border-[var(--accent)] bg-[var(--accent)]/12 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="text-xs font-code uppercase tracking-wider text-[var(--accent)] font-bold">
+              Open Shift · Sandbox Mode
+            </div>
+            <h2 className="font-display text-2xl font-extrabold text-white">
+              Free Brew Sandbox
+            </h2>
+            <p className="text-sm text-[var(--peach)]/90">
+              Write any Python you want — invent custom drinks, print receipts, and test your own loops &amp; recipe cards.
+            </p>
+          </div>
+          <button
+            onClick={() => openLevel("free-brew")}
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[var(--accent)] hover:bg-[#e56400] text-white font-extrabold text-sm shrink-0 cursor-pointer"
+          >
+            <Play className="w-4 h-4 fill-current" />
+            <span>Open Free Brew</span>
+          </button>
+        </section>
       </main>
     </div>
   );
