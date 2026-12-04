@@ -9,9 +9,9 @@ import { SparkAsterisk } from "./CafeArtwork";
 const MODE_LABELS: Record<string, string> = {
   watch: "1 · Watch & Step",
   tweak: "2 · Tweak One Value",
-  "type-blank": "2 · Type One Value",
+  "type-blank": "2 · ✍️ Type One Value",
   "fill-blank": "3 · Fill the Blank",
-  write: "4 · Write It Yourself",
+  write: "4 · ✍️ Write Code Yourself",
 };
 
 export function MenuBoardView() {

@@ -112,6 +112,7 @@ export function CafeWorkspaceView() {
   const toggleHint = useCafeStore((s) => s.toggleHint);
 
   const [cmView, setCmView] = useState<EditorView | null>(null);
+  const [forceEditor, setForceEditor] = useState(false);
   const prevStepRef = useRef<number>(-1);
 
   const level = getCafeLevel(levelId);
@@ -124,8 +125,18 @@ export function CafeWorkspaceView() {
       : null;
   const isLastInChapter = !isSandbox && (!nextLevel || nextLevel.chapterId !== level.chapterId);
 
+  // Reset forceEditor when switching levels
+  useEffect(() => {
+    setForceEditor(false);
+  }, [levelId]);
+
+  const isEditorMode = level.mode === "write" || level.mode === "sandbox" || forceEditor;
+
   // Assemble the runnable Python code for the current stage
   const effectiveCode = useMemo(() => {
+    if (isEditorMode) {
+      return writeCode;
+    }
     if (level.mode === "tweak" && level.tweakSlot) {
       return level.codeTemplate.replace(
         level.tweakSlot.placeholder,
@@ -145,11 +156,8 @@ export function CafeWorkspaceView() {
         blankValue || "None"
       );
     }
-    if (level.mode === "write" || level.mode === "sandbox") {
-      return writeCode;
-    }
     return level.codeTemplate;
-  }, [level, tweakValue, typeBlankValue, blankValue, writeCode]);
+  }, [isEditorMode, level, tweakValue, typeBlankValue, blankValue, writeCode]);
 
   const activeStep = steps[currentStep];
   const prevStep = currentStep > 0 ? steps[currentStep - 1] : undefined;
@@ -234,10 +242,10 @@ export function CafeWorkspaceView() {
   }, [activeStep]);
 
   const warmCheckTip = useMemo(() => {
-    if (level.mode !== "write" && level.mode !== "sandbox") return null;
+    if (!isEditorMode) return null;
     if (friendlyErr) return null;
     return getWarmCheckTip(writeCode);
-  }, [level.mode, writeCode, friendlyErr]);
+  }, [isEditorMode, writeCode, friendlyErr]);
 
   // Extract lines of active recipe card for live checklist
   const recipeBodyLines = useMemo(() => {
@@ -264,8 +272,9 @@ export function CafeWorkspaceView() {
   const recipeCard = activeStep?.recipeCard ?? null;
 
   const isBlankMissing =
-    (level.mode === "fill-blank" && !blankValue) ||
-    (level.mode === "type-blank" && !typeBlankValue.trim());
+    !isEditorMode &&
+    ((level.mode === "fill-blank" && !blankValue) ||
+      (level.mode === "type-blank" && !typeBlankValue.trim()));
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)]">
@@ -374,18 +383,31 @@ export function CafeWorkspaceView() {
 
             {/* Stage-Adaptive Code Ticket */}
             <div className="rounded-2xl border-2 border-[var(--ink)] bg-[var(--bg)] overflow-hidden">
-              {level.mode === "write" || level.mode === "sandbox" ? (
-                <div className="min-h-[190px]">
+              {isEditorMode ? (
+                <div className="min-h-[210px]">
+                  <div className="px-3.5 py-2 bg-[var(--peach)]/55 border-b border-[var(--ink)]/15 flex items-center justify-between text-xs font-bold text-[var(--ink)]">
+                    <span>✍️ Type your Python code below</span>
+                    {forceEditor && (
+                      <button
+                        type="button"
+                        onClick={() => setForceEditor(false)}
+                        className="text-[var(--cocoa)] hover:text-[var(--ink)] underline cursor-pointer"
+                      >
+                        Back to guided mode
+                      </button>
+                    )}
+                  </div>
                   <CodeMirror
                     value={writeCode}
                     height="200px"
+                    placeholder="Type your Python code here..."
                     extensions={[python(), activeLineField]}
                     onChange={(v) => setWriteCode(v)}
                     onCreateEditor={(view) => setCmView(view)}
                     basicSetup={{
                       lineNumbers: true,
                       foldGutter: false,
-                      highlightActiveLine: false,
+                      highlightActiveLine: true,
                     }}
                   />
                 </div>
@@ -491,8 +513,24 @@ export function CafeWorkspaceView() {
               )}
             </div>
 
+            {/* Switch to free typing on guided levels */}
+            {!isEditorMode && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWriteCode(effectiveCode);
+                    setForceEditor(true);
+                  }}
+                  className="text-xs font-bold text-[var(--cocoa)] hover:text-[var(--accent)] underline cursor-pointer"
+                >
+                  ✍️ Want to type this code yourself? Open editor
+                </button>
+              </div>
+            )}
+
             {/* Tap-to-Insert Command Chips for Write & Sandbox modes */}
-            {(level.mode === "write" || level.mode === "sandbox") &&
+            {isEditorMode &&
               level.commandChips &&
               level.commandChips.length > 0 && (
                 <div className="space-y-1.5">
@@ -584,7 +622,9 @@ export function CafeWorkspaceView() {
                       <Play className="w-5 h-5 fill-current" />
                       <span>
                         {steps.length === 0
-                          ? "Step Next"
+                          ? isEditorMode
+                            ? "Run & Step My Code"
+                            : "Step Next"
                           : currentStep < steps.length - 1
                           ? "Step Next"
                           : isSandbox
