@@ -41,7 +41,7 @@ export function MenuBoardView() {
         </div>
 
         <div className="text-xs font-code px-3 py-1 rounded-full bg-white/10 text-[var(--peach)]">
-          {completedIds.length} / {CAFE_LEVELS.length} served · {passedQuizzes.length}/4 quizzes
+          {completedIds.length} / {CAFE_LEVELS.length} served · {passedQuizzes.length}/{CHAPTERS.length} quizzes
         </div>
       </header>
 

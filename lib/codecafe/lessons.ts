@@ -108,6 +108,82 @@ export const CHAPTER_LESSONS: Record<ChapterId, ChapterLesson> = {
     howToPlay:
       "Fill in a recipe call first, then write your very own signature drink function from scratch!",
   },
+  "smart-counter": {
+    chapterId: "smart-counter",
+    headline: "Decisions (if/else) & Safety Nets (try/except).",
+    analogy:
+      "A smart barista checks if a customer wants iced or hot (`if / else`), and if something unexpected happens — like dividing by zero — a `try / except` safety net catches it so the shop never crashes.",
+    keyPoints: [
+      "`if` checks a `True` or `False` condition; `else` runs when it's `False`.",
+      "`try:` runs risky code, and `except:` catches any error gracefully.",
+      "Both `if`, `else`, `try`, and `except` end with a colon `:` and indent their body.",
+    ],
+    exampleTitle: "Choosing a branch & catching errors",
+    exampleLines: [
+      { code: "if is_iced:", callout: "Only runs when is_iced is True" },
+      { code: '    serve("iced coffee")', callout: "Indented inside the if branch" },
+      { code: "try: ...", callout: "Safety net so errors don't crash the app" },
+    ],
+    howToPlay:
+      "First pick the right condition for an iced order, then write a `try / except` safety net yourself!",
+  },
+  "queue-and-menu": {
+    chapterId: "queue-and-menu",
+    headline: "Queues (Lines) & Dictionaries (Menu Books).",
+    analogy:
+      "Data structures are just smart ways to organize things. A **Queue** (list) serves customers First-In, First-Out (FIFO). A **Dictionary** (Hash Map) pairs each drink name with its price for instant lookup.",
+    keyPoints: [
+      'A list `["espresso", "latte"]` keeps items in order.',
+      'A dictionary `{"latte": 5}` maps a key (`"latte"`) directly to a value (`5`).',
+      'Look up any price instantly with `prices["latte"]`.',
+    ],
+    exampleTitle: "Menu Book lookup & serving a line",
+    exampleLines: [
+      { code: 'prices = {"latte": 5}', callout: "Hash Map: key → value" },
+      { code: 'cost = prices["latte"]', callout: "Instant O(1) lookup → 5" },
+      { code: "for drink in queue:", callout: "Serves each customer in FIFO order" },
+    ],
+    howToPlay:
+      "Type a key to look up a price in the Menu Book, then write a loop to clear the customer queue!",
+  },
+  "cup-blueprints": {
+    chapterId: "cup-blueprints",
+    headline: "Classes are Blueprints for Objects (OOP).",
+    analogy:
+      "Object-Oriented Programming (OOP) lets you create a `class` blueprint — like `Drink` — that bundles a drink's data (`self.name`) and actions (`make()`) together into one neat package.",
+    keyPoints: [
+      "`class Drink:` defines a reusable blueprint (not a drink yet!).",
+      "`__init__` sets up each new object's data (attributes like `self.name`).",
+      "Methods like `order.make()` are functions built right into the object.",
+    ],
+    exampleTitle: "Building an object from a class",
+    exampleLines: [
+      { code: "class Drink:", callout: "Defines the blueprint" },
+      { code: 'order = Drink("latte")', callout: "Creates a real Drink object" },
+      { code: "order.make()", callout: "Runs the object's built-in method" },
+    ],
+    howToPlay:
+      "Watch how a `Drink` object works, then create and serve your own `flat white` object!",
+  },
+  "stacks-and-recursion": {
+    chapterId: "stacks-and-recursion",
+    headline: "Stacks (LIFO) & Functions That Call Themselves.",
+    analogy:
+      "A **Stack** of cups is Last-In, First-Out (LIFO) — you always `.pop()` the top cup first. **Recursion** is when a function calls itself on a smaller problem until it reaches a stopping point (the base case).",
+    keyPoints: [
+      "`stack.pop()` removes and returns the very last item added to a list.",
+      "A recursive function calls itself (`countdown(n - 1)`).",
+      "Every recursive function needs a base case (`if n == 0: return`) so it stops!",
+    ],
+    exampleTitle: "Popping a stack & recursive base case",
+    exampleLines: [
+      { code: "top = stack.pop()", callout: "LIFO: grabs the last item first" },
+      { code: "if n == 0: return", callout: "Base case stops recursion" },
+      { code: "countdown(n - 1)", callout: "Calls itself with a smaller number" },
+    ],
+    howToPlay:
+      "Watch a recursive countdown brew a triple espresso, then write code to pop the top cup off a stack!",
+  },
 };
 
 export const CHAPTER_QUIZZES: Record<ChapterId, ChapterQuiz> = {
@@ -208,6 +284,103 @@ export const CHAPTER_QUIZZES: Record<ChapterId, ChapterQuiz> = {
         correctIndex: 1,
         explanation:
           "Adding parentheses `()` after the function name calls it and runs its steps!",
+      },
+    ],
+  },
+  "smart-counter": {
+    chapterId: "smart-counter",
+    title: "Smart Counter Mini-Quiz",
+    subtitle: "2 quick questions before Queue & Menu Book",
+    questions: [
+      {
+        id: "q-sc-1",
+        prompt: "If `is_iced = False`, which branch runs?",
+        codeSnippet: 'if is_iced:\n    serve("iced")\nelse:\n    serve("hot")',
+        options: ['serve("iced")', 'serve("hot")', "Both run"],
+        correctIndex: 1,
+        explanation: "When the `if` condition is `False`, Python skips it and runs `else:`.",
+      },
+      {
+        id: "q-sc-2",
+        prompt: "Why do programmers use `try / except`?",
+        options: [
+          "To make loops run faster",
+          "To catch runtime errors gracefully without crashing",
+          "To create sticky notes",
+        ],
+        correctIndex: 1,
+        explanation: "`try / except` handles unexpected errors safely so your program stays running.",
+      },
+    ],
+  },
+  "queue-and-menu": {
+    chapterId: "queue-and-menu",
+    title: "Queue & Menu Book Mini-Quiz",
+    subtitle: "2 quick questions before Cup Blueprints",
+    questions: [
+      {
+        id: "q-qm-1",
+        prompt: "What does FIFO (Queue) stand for?",
+        options: [
+          "First-In, First-Out",
+          "Fast-In, Fast-Out",
+          "Final-Item, First-Order",
+        ],
+        correctIndex: 0,
+        explanation: "Like a coffee shop line, the first customer in is the first customer served!",
+      },
+      {
+        id: "q-qm-2",
+        prompt: 'What does `prices["mocha"]` return for `prices = {"tea": 3, "mocha": 6}`?',
+        options: ["3", "6", '"mocha"'],
+        correctIndex: 1,
+        explanation: 'Dictionaries map keys directly to values, so `"mocha"` returns `6`.',
+      },
+    ],
+  },
+  "cup-blueprints": {
+    chapterId: "cup-blueprints",
+    title: "Cup Blueprints Mini-Quiz",
+    subtitle: "2 quick questions before Stacks & Echoes",
+    questions: [
+      {
+        id: "q-cb-1",
+        prompt: "In OOP, what is a `class`?",
+        options: [
+          "A blueprint used to create objects with data and methods",
+          "A type of for loop",
+          "A syntax error",
+        ],
+        correctIndex: 0,
+        explanation: "A `class` is a blueprint that bundles attributes (data) and methods (actions).",
+      },
+      {
+        id: "q-cb-2",
+        prompt: "How do you create an object from `class Drink`?",
+        options: ['Drink("latte")', "def Drink()", "class.Drink()"],
+        correctIndex: 0,
+        explanation: 'Calling the class name like `Drink("latte")` creates a new Drink object.',
+      },
+    ],
+  },
+  "stacks-and-recursion": {
+    chapterId: "stacks-and-recursion",
+    title: "Stacks & Echoes Mini-Quiz",
+    subtitle: "Final check to graduate CodeCafe!",
+    questions: [
+      {
+        id: "q-sr-1",
+        prompt: 'For `stack = ["small", "large"]`, what does `stack.pop()` return?',
+        options: ['"small"', '"large"', "2"],
+        correctIndex: 1,
+        explanation: 'Stacks are LIFO (Last-In, First-Out), so `.pop()` grabs `"large"` from the top.',
+      },
+      {
+        id: "q-sr-2",
+        prompt: "What stops a recursive function from calling itself forever?",
+        options: ["A base case (like `if n == 0: return`)", "A dictionary", "A sticky note"],
+        correctIndex: 0,
+        explanation: "Every recursive function needs a base case so it knows when to stop!",
       },
     ],
   },

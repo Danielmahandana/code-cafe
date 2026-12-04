@@ -1,4 +1,12 @@
-export type ChapterId = "sticky-notes" | "calling-orders" | "rush-hour" | "recipe-cards";
+export type ChapterId =
+  | "sticky-notes"
+  | "calling-orders"
+  | "rush-hour"
+  | "recipe-cards"
+  | "smart-counter"
+  | "queue-and-menu"
+  | "cup-blueprints"
+  | "stacks-and-recursion";
 
 export type StageMode = "watch" | "tweak" | "type-blank" | "fill-blank" | "write" | "sandbox";
 

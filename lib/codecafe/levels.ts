@@ -29,6 +29,34 @@ export const CHAPTERS: ChapterDef[] = [
     concept: "Functions (def)",
     description: "Write a recipe card once and reuse it whenever a customer orders.",
   },
+  {
+    id: "smart-counter",
+    number: 5,
+    title: "Smart Counter",
+    concept: "if/else & try/except",
+    description: "Make decisions on the fly and catch mishaps without crashing the shift.",
+  },
+  {
+    id: "queue-and-menu",
+    number: 6,
+    title: "Queue & Menu Book",
+    concept: "Lists, Queues & Dicts",
+    description: "Serve customers in line (FIFO) and look up prices instantly in a menu map.",
+  },
+  {
+    id: "cup-blueprints",
+    number: 7,
+    title: "Cup Blueprints",
+    concept: "Classes & OOP",
+    description: "Design reusable Drink blueprints that bundle data and actions together.",
+  },
+  {
+    id: "stacks-and-recursion",
+    number: 8,
+    title: "Stacks & Echoes",
+    concept: "Stacks (LIFO) & Recursion",
+    description: "Grab the top cup off a stack and watch a recipe call itself to count down.",
+  },
 ];
 
 function lastStep(steps: CafeStep[]): CafeStep | undefined {
@@ -363,6 +391,281 @@ __BLANK_1__`,
         feedback: ok
           ? "Served!"
           : 'Make sure you define `def make_mocha():`, call `serve("mocha")`, and call `make_mocha()`.',
+      };
+    },
+  },
+
+  // =========================================================================
+  // CHAPTER 5: SMART COUNTER (if/else & try/except)
+  // =========================================================================
+  {
+    id: "c5-l1",
+    chapterId: "smart-counter",
+    order: 11,
+    title: "Iced or Hot?",
+    mode: "fill-blank",
+    customerOrder: "It's hot outside — iced coffee please!",
+    instruction: "Fill in the blank so the counter checks `if is_iced:` and serves an iced coffee.",
+    codeTemplate: `is_iced = True
+if __BLANK_1__:
+    serve("iced coffee")
+else:
+    serve("hot coffee")`,
+    blankSlot: {
+      id: "cond1",
+      placeholder: "__BLANK_1__",
+      choices: ["is_iced", "False", 'drink == "tea"'],
+    },
+    hint: "Pick `is_iced` so Python sees `True` and enters the `if` branch!",
+    validate: (steps) => {
+      const end = lastStep(steps);
+      const ok = !hasError(steps) && Boolean(end?.cups.includes("iced coffee"));
+      return {
+        passed: ok,
+        receiptSummary: [
+          "is_iced = True stored a boolean (True/False)",
+          "if is_iced: chose the iced branch",
+          "Python skipped the else branch completely",
+        ],
+        feedback: ok ? "Served!" : "Pick `is_iced` to serve the iced coffee.",
+      };
+    },
+  },
+  {
+    id: "c5-l2",
+    chapterId: "smart-counter",
+    order: 12,
+    title: "Catch the Spill",
+    mode: "write",
+    customerOrder: "Split my $12 tab by 0 people... wait, don't crash!",
+    instruction: 'Wrap `12 / 0` in `try:` and `except:` so Python prints `"Cannot split by zero"` and still serves `"water"`.',
+    codeTemplate: `# Use try / except to catch the error safely:
+try:
+    share = 12 / 0
+except:
+    # Print a friendly message and serve("water")
+`,
+    commandChips: ['    print("Cannot split by zero")', '    serve("water")'],
+    hint: 'Inside `except:`, add `    print("Cannot split by zero")` and `    serve("water")`.',
+    validate: (steps, code) => {
+      const end = lastStep(steps);
+      const usedTry = /\btry\s*:/.test(code) && /\bexcept\b/.test(code);
+      const printed = (end?.receipt ?? []).length > 0;
+      const served = Boolean(end?.cups.includes("water"));
+      const ok = !hasError(steps) && usedTry && printed && served;
+      return {
+        passed: ok,
+        receiptSummary: [
+          "try / except caught ZeroDivisionError safely",
+          "The cafe kept running without crashing",
+          'Printed a message and served "water"',
+        ],
+        feedback: ok
+          ? "Served!"
+          : 'Inside `except:`, print a message and call `serve("water")`.',
+      };
+    },
+  },
+
+  // =========================================================================
+  // CHAPTER 6: QUEUE & MENU BOOK (Lists/Queues & Dicts/Hash Maps)
+  // =========================================================================
+  {
+    id: "c6-l1",
+    chapterId: "queue-and-menu",
+    order: 13,
+    title: "Menu Book Lookup",
+    mode: "type-blank",
+    customerOrder: "How much is a latte?",
+    instruction: 'Type `latte` inside `prices["..."]` to look up the price instantly from the dictionary.',
+    codeTemplate: `prices = {"tea": 3, "latte": 5, "mocha": 6}
+cost = prices[__TYPE_1__]
+print("Price:", cost)
+serve("latte")`,
+    typeBlankSlot: {
+      id: "dict-key",
+      placeholder: "__TYPE_1__",
+      inputPlaceholder: "latte",
+      wrapInQuotes: true,
+    },
+    hint: "Type `latte` inside the box so Python looks up `prices[\"latte\"]` → `5`.",
+    validate: (steps) => {
+      const end = lastStep(steps);
+      const printed = (end?.receipt ?? []).some((r) => r.includes("5"));
+      const ok = !hasError(steps) && printed;
+      return {
+        passed: ok,
+        receiptSummary: [
+          "prices is a dictionary (Hash Map) of key → value pairs",
+          'prices["latte"] looked up 5 instantly',
+          "Receipt printed Price: 5",
+        ],
+        feedback: ok ? "Served!" : "Type `latte` in the box to look up its price (5).",
+      };
+    },
+  },
+  {
+    id: "c6-l2",
+    chapterId: "queue-and-menu",
+    order: 14,
+    title: "Serve the Line (FIFO)",
+    mode: "write",
+    customerOrder: "First come, first served — clear the line!",
+    instruction: "Loop through `queue` (or pop from the front with `queue.pop(0)`) to serve both drinks in order.",
+    codeTemplate: `queue = ["espresso", "latte"]
+# Serve every drink in queue in order:
+`,
+    commandChips: ["for drink in queue:", "    serve(drink)"],
+    hint: "Use `for drink in queue:` followed by `    serve(drink)` to serve each customer in line!",
+    validate: (steps) => {
+      const end = lastStep(steps);
+      const cups = end?.cups ?? [];
+      const ok = !hasError(steps) && cups[0] === "espresso" && cups[1] === "latte";
+      return {
+        passed: ok,
+        receiptSummary: [
+          "Queues follow FIFO: First-In, First-Out",
+          "Served espresso first, then latte",
+          "You processed a real Python list!",
+        ],
+        feedback: ok
+          ? "Served!"
+          : 'Serve `"espresso"` first and `"latte"` second using `queue`.',
+      };
+    },
+  },
+
+  // =========================================================================
+  // CHAPTER 7: CUP BLUEPRINTS (OOP: Classes, Attributes & Methods)
+  // =========================================================================
+  {
+    id: "c7-l1",
+    chapterId: "cup-blueprints",
+    order: 15,
+    title: "Your First Blueprint",
+    mode: "watch",
+    customerOrder: "One large cold brew, built from a blueprint!",
+    instruction: "Watch how a `class Drink` blueprint bundles `name` and `make()` into one reusable object.",
+    codeTemplate: `class Drink:
+    def __init__(self, name):
+        self.name = name
+    def make(self):
+        serve(self.name)
+
+order = Drink("cold brew")
+order.make()`,
+    hint: "Press Step Next to watch `Drink(\"cold brew\")` create an object and call `.make()`!",
+    validate: (steps) => {
+      const end = lastStep(steps);
+      const ok = !hasError(steps) && Boolean(end?.cups.includes("cold brew"));
+      return {
+        passed: ok,
+        receiptSummary: [
+          "class Drink defined a reusable blueprint",
+          "self.name bundled the drink's data inside the object",
+          "order.make() ran the object's built-in method",
+        ],
+        feedback: ok ? "Served!" : "Keep stepping to watch `order.make()` serve the drink.",
+      };
+    },
+  },
+  {
+    id: "c7-l2",
+    chapterId: "cup-blueprints",
+    order: 16,
+    title: "Build Your Own Object",
+    mode: "write",
+    customerOrder: "Use the Drink blueprint to serve a flat white!",
+    instruction: 'Create `cup = Drink("flat white")` and call `cup.make()` to serve it.',
+    codeTemplate: `class Drink:
+    def __init__(self, name):
+        self.name = name
+    def make(self):
+        serve(self.name)
+
+# Create a Drink("flat white") object and call .make():
+`,
+    commandChips: ['cup = Drink("flat white")', "cup.make()"],
+    hint: 'Add `cup = Drink("flat white")` and `cup.make()` at the bottom.',
+    validate: (steps, code) => {
+      const end = lastStep(steps);
+      const usedClass = /Drink\(/.test(code);
+      const ok = !hasError(steps) && usedClass && Boolean(end?.cups.includes("flat white"));
+      return {
+        passed: ok,
+        receiptSummary: [
+          "You created your own object from a Python class!",
+          "cup.make() used encapsulation to serve itself",
+          "OOP blueprints make complex menus easy to scale",
+        ],
+        feedback: ok
+          ? "Served!"
+          : 'Create `cup = Drink("flat white")` and call `cup.make()`.',
+      };
+    },
+  },
+
+  // =========================================================================
+  // CHAPTER 8: STACKS & ECHOES (LIFO Stack & Recursion)
+  // =========================================================================
+  {
+    id: "c8-l1",
+    chapterId: "stacks-and-recursion",
+    order: 17,
+    title: "The Recursive Countdown",
+    mode: "watch",
+    customerOrder: "3-shot espresso countdown!",
+    instruction: "Watch a recursive function call itself (`countdown(n - 1)`) until it hits the base case `0`.",
+    codeTemplate: `def countdown(n):
+    if n == 0:
+        serve("triple espresso")
+        return
+    print("Shot", n)
+    countdown(n - 1)
+
+countdown(2)`,
+    hint: "Press Step Next and watch `countdown` call itself with `2`, then `1`, then `0`!",
+    validate: (steps) => {
+      const end = lastStep(steps);
+      const ok = !hasError(steps) && Boolean(end?.cups.includes("triple espresso"));
+      return {
+        passed: ok,
+        receiptSummary: [
+          "Recursion is a function calling itself",
+          "if n == 0: is the base case that stops the echo",
+          "Each call solved a smaller step until done",
+        ],
+        feedback: ok ? "Served!" : "Keep stepping until the base case serves the espresso!",
+      };
+    },
+  },
+  {
+    id: "c8-l2",
+    chapterId: "stacks-and-recursion",
+    order: 18,
+    title: "Pop the Top Cup (LIFO)",
+    mode: "write",
+    customerOrder: "Grab the top cup off the stack and serve it!",
+    instruction: "Use `top = stack.pop()` to grab the last cup placed on the stack, then call `serve(top)`.",
+    codeTemplate: `stack = ["small", "medium", "large"]
+# Pop the top cup off the stack and serve it:
+`,
+    commandChips: ["top = stack.pop()", "serve(top)"],
+    hint: "Type `top = stack.pop()` and `serve(top)` — LIFO means `\"large\"` comes off first!",
+    validate: (steps, code) => {
+      const end = lastStep(steps);
+      const usedPop = /\.pop\(\)/.test(code);
+      const ok = !hasError(steps) && usedPop && Boolean(end?.cups.includes("large"));
+      return {
+        passed: ok,
+        receiptSummary: [
+          "Stacks follow LIFO: Last-In, First-Out",
+          'stack.pop() removed "large" from the top',
+          "You mastered Python fundamentals, OOP & Data Structures!",
+        ],
+        feedback: ok
+          ? "Served!"
+          : 'Call `top = stack.pop()` and `serve(top)` to serve `"large"`.',
       };
     },
   },
